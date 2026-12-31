@@ -85,3 +85,19 @@ requirements.txt          dependencias fijadas
 informe-laboratorio.md    memoria editable y registro de mediciones
 informe-laboratorio.pdf   informe para entregar
 ```
+
+## APE 10: despliegue en AWS
+
+El workflow `.github/workflows/publish-image.yml` publica la imagen en GHCR al hacer push a `main`. En GitHub, habilita Actions y el permiso de escritura a Packages. En AWS crea la EC2 en la subred pública y RDS PostgreSQL en subred privada. Configura el SG de RDS para aceptar TCP/5432 **solo desde el SG de EC2**; no asignes acceso público a RDS. Limita SSH a tu IP.
+
+En la EC2 instala Docker Compose y coloca `compose.prod.yml` (o clona el repo). Si el paquete GHCR es privado, inicia sesión en GHCR desde EC2 con un token de solo lectura de paquetes. Crea `.env.prod` a partir de `.env.prod.example`, reemplaza la imagen con `ghcr.io/usuario/repositorio:latest` y configura endpoint RDS, base, usuario y contraseña. No copies credenciales reales al repositorio.
+
+```bash
+docker compose --env-file .env.prod -f compose.prod.yml pull
+docker compose --env-file .env.prod -f compose.prod.yml up -d
+docker compose --env-file .env.prod -f compose.prod.yml ps
+curl http://IP_O_DNS_PUBLICO/health
+curl http://IP_O_DNS_PUBLICO/visitas
+```
+
+Configura el SG de EC2 para permitir el puerto publicado (80 por defecto; preferible HTTPS con un proxy/certificado si se expone públicamente). El puerto de RDS nunca debe abrirse a `0.0.0.0/0`.
